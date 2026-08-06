@@ -1,0 +1,18 @@
+file(GLOB KERNEL_FILES ${KERNEL_SOURCE_DIR}/kernels/*.cc)
+set(KERNEL_FILE_DECLARATIONS)
+configure_file(${KERNEL_SOURCE_DIR}/${KERNEL_SOURCE_CLASS}.cpp.in ${KERNELS_CPP})
+foreach(file ${KERNEL_FILES})
+    file(STRINGS ${file} file_content NEWLINE_CONSUME)
+    string(REGEX REPLACE "\\\\([^;])" "\\\\\\\\\\1" file_content "${file_content}")
+    string(REPLACE "\"" "\\\"" file_content "${file_content}")
+    string(REPLACE "\n" "\\n\"\n\"" file_content "${file_content}")
+
+    file(RELATIVE_PATH filename ${KERNEL_SOURCE_DIR}/kernels ${file})
+    string(LENGTH ${filename} filename_length)
+    math(EXPR filename_length ${filename_length}-3)
+    string(SUBSTRING ${filename} 0 ${filename_length} variable_name)
+
+    set(KERNEL_FILE_DECLARATIONS ${KERNEL_FILE_DECLARATIONS}static\ const\ std::string\ ${variable_name};\n)
+    file(APPEND ${KERNELS_CPP} const\ string\ ${KERNEL_SOURCE_CLASS}::${variable_name}\ =\ \"${file_content}\"\;\n)
+endforeach()
+configure_file(${KERNEL_SOURCE_DIR}/${KERNEL_SOURCE_CLASS}.h.in ${KERNELS_H})

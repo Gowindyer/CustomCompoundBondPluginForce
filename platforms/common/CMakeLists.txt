@@ -1,1 +1,32 @@
-# Common CustomCompoundBond copy sources are compiled into GPU platform plugins.
+# Encode runtime CUDA/OpenCL kernel source files into C++ strings.
+
+set(KERNEL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set(KERNEL_SOURCE_CLASS CommonCustomCompoundBondPluginKernelSources)
+set(KERNELS_CPP "${CMAKE_CURRENT_BINARY_DIR}/src/${KERNEL_SOURCE_CLASS}.cpp")
+set(KERNELS_H "${CMAKE_CURRENT_BINARY_DIR}/src/${KERNEL_SOURCE_CLASS}.h")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/src")
+
+file(GLOB COMMON_KERNELS "${KERNEL_SOURCE_DIR}/kernels/*.cc")
+
+add_custom_command(
+    OUTPUT "${KERNELS_CPP}" "${KERNELS_H}"
+    COMMAND "${CMAKE_COMMAND}"
+        "-DKERNEL_SOURCE_DIR=${KERNEL_SOURCE_DIR}"
+        "-DKERNELS_CPP=${KERNELS_CPP}"
+        "-DKERNELS_H=${KERNELS_H}"
+        "-DKERNEL_SOURCE_CLASS=${KERNEL_SOURCE_CLASS}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/EncodeKernelFiles.cmake"
+    DEPENDS
+        ${COMMON_KERNELS}
+        "${CMAKE_CURRENT_SOURCE_DIR}/EncodeKernelFiles.cmake"
+        "${KERNEL_SOURCE_DIR}/${KERNEL_SOURCE_CLASS}.cpp.in"
+        "${KERNEL_SOURCE_DIR}/${KERNEL_SOURCE_CLASS}.h.in"
+    VERBATIM
+)
+
+set_source_files_properties("${KERNELS_CPP}" "${KERNELS_H}" PROPERTIES GENERATED TRUE)
+
+add_custom_target(CustomCompoundBondPluginCommonKernels DEPENDS "${KERNELS_CPP}" "${KERNELS_H}")
+
+set(CUSTOMCOMPOUNDBOND_COMMON_KERNELS_CPP "${KERNELS_CPP}" PARENT_SCOPE)
+set(CUSTOMCOMPOUNDBOND_COMMON_KERNELS_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/src" PARENT_SCOPE)

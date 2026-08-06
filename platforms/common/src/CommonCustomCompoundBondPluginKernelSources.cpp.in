@@ -1,0 +1,9 @@
+/* -------------------------------------------------------------------------- *
+ *                              OpenMMCustomCompoundBond                      *
+ * -------------------------------------------------------------------------- */
+
+#include "CommonCustomCompoundBondPluginKernelSources.h"
+
+using namespace OpenMM;
+using namespace std;
+

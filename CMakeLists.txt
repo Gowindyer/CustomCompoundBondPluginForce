@@ -152,6 +152,10 @@ if(OPENMM_CUSTOMCOMPOUNDBOND_BUILD_CPU)
     add_subdirectory(platforms/cpu)
 endif()
 
+if(OPENMM_CUSTOMCOMPOUNDBOND_BUILD_CUDA OR OPENMM_CUSTOMCOMPOUNDBOND_BUILD_OPENCL)
+    add_subdirectory(platforms/common)
+endif()
+
 if(OPENMM_CUSTOMCOMPOUNDBOND_BUILD_CUDA)
     add_subdirectory(platforms/cuda)
 endif()

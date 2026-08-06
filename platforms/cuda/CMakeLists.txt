@@ -3,11 +3,13 @@ set(OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME OpenMMCustomCompoundBondCUDA)
 set(SOURCE_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomCompoundBondCudaKernelFactory.cpp
     ${CMAKE_SOURCE_DIR}/platforms/common/src/CommonCustomCompoundBondPluginKernels.cpp
+    ${CUSTOMCOMPOUNDBOND_COMMON_KERNELS_CPP}
 )
 set(SOURCE_INCLUDE_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/include/CustomCompoundBondCudaKernelFactory.h
     ${CMAKE_SOURCE_DIR}/platforms/common/src/CommonCustomCompoundBondPluginKernels.h
 )
+set_source_files_properties(${CUSTOMCOMPOUNDBOND_COMMON_KERNELS_CPP} PROPERTIES GENERATED TRUE)
 
 add_library(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME} SHARED ${SOURCE_FILES} ${SOURCE_INCLUDE_FILES})
 target_include_directories(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME}
@@ -16,6 +18,7 @@ target_include_directories(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_SOURCE_DIR}/openmmapi/include
         ${CMAKE_SOURCE_DIR}/platforms/common/src
+        ${CUSTOMCOMPOUNDBOND_COMMON_KERNELS_INCLUDE_DIR}
         ${OPENMM_INCLUDE_DIR}
         ${OPENMM_REFERENCE_INCLUDE_DIR}
         ${OPENMM_CUDA_INCLUDE_DIR}
@@ -23,6 +26,7 @@ target_include_directories(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME}
         ${OPENMM_ASMJIT_INCLUDE_DIR}
         ${CUDAToolkit_INCLUDE_DIRS}
 )
+add_dependencies(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME} CustomCompoundBondPluginCommonKernels)
 target_compile_definitions(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME} PRIVATE OPENMM_BUILDING_SHARED_LIBRARY)
 target_link_libraries(${OPENMMCUSTOMCOMPOUNDBONDCUDA_LIBRARY_NAME}
     PRIVATE

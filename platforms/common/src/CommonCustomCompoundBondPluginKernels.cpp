@@ -7,9 +7,9 @@
 #endif
 
 #include "CommonCustomCompoundBondPluginKernels.h"
+#include "CommonCustomCompoundBondPluginKernelSources.h"
 #include "openmm/CustomCompoundBondPluginForce.h"
 #include "openmm/OpenMMException.h"
-#include "openmm/common/CommonKernelSources.h"
 #include "openmm/common/CommonKernelUtilities.h"
 #include "openmm/common/ComputeForceInfo.h"
 #include "openmm/common/ComputeParameterInfo.h"
@@ -145,7 +145,7 @@ void CommonCalcCustomCompoundBondPluginForceKernel::initialize(const System& sys
     cc.getBondedUtilities().addInteraction(atoms, compute.str(), force.getForceGroup());
     map<string, string> replacements;
     replacements["M_PI"] = cc.doubleToString(M_PI);
-    cc.getBondedUtilities().addPrefixCode(cc.replaceStrings(CommonKernelSources::pointFunctions, replacements));
+    cc.getBondedUtilities().addPrefixCode(cc.replaceStrings(CommonCustomCompoundBondPluginKernelSources::pointFunctions, replacements));
 }
 
 double CommonCalcCustomCompoundBondPluginForceKernel::execute(ContextImpl& context, bool includeForces, bool includeEnergy) {
