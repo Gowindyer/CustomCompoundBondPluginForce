@@ -26,12 +26,16 @@ public:
     void copyParametersToContext(ContextImpl& context, const CustomCompoundBondPluginForce& force);
 private:
     class ForceInfo;
+    class GlobalParamPreComputation;
     int numBonds;
     ComputeContext& cc;
     ForceInfo* info;
     ComputeParameterSet* params;
     std::vector<ComputeArray> tabulatedFunctionArrays;
     std::map<std::string, int> tabulatedFunctionUpdateCount;
+    ComputeArray globalParamValuesArray;
+    std::vector<std::string> globalParamNames;
+    std::vector<double> globalParamValues;
     const System& system;
 };
 

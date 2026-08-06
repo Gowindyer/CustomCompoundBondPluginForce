@@ -25,6 +25,14 @@
 using namespace OpenMM;
 using namespace std;
 
+static ContextImpl& getContextImplReference(ContextImpl& context) {
+    return context;
+}
+
+static ContextImpl& getContextImplReference(ContextImpl* context) {
+    return *context;
+}
+
 class CommonCalcCustomCompoundBondPluginForceKernel::ForceInfo : public ComputeForceInfo {
 public:
     ForceInfo(const CustomCompoundBondPluginForce& force) : force(force) {
@@ -48,6 +56,33 @@ public:
     }
 private:
     const CustomCompoundBondPluginForce& force;
+};
+
+class CommonCalcCustomCompoundBondPluginForceKernel::GlobalParamPreComputation : public ComputeContext::ForcePreComputation {
+public:
+    GlobalParamPreComputation(ComputeContext& cc, vector<string>& paramNames, vector<double>& paramValues, ComputeArray& paramValuesArray, int forceGroup) :
+            cc(cc), paramNames(paramNames), paramValues(paramValues), paramValuesArray(paramValuesArray), forceGroup(forceGroup) {
+    }
+    void computeForceAndEnergy(bool includeForces, bool includeEnergy, int groups) {
+        if ((groups&(1<<forceGroup)) == 0)
+            return;
+        bool changed = false;
+        for (int i = 0; i < (int) paramNames.size(); i++) {
+            double value = getContextImplReference(cc.getContextImpl()).getParameter(paramNames[i]);
+            if (value != paramValues[i]) {
+                paramValues[i] = value;
+                changed = true;
+            }
+        }
+        if (changed)
+            paramValuesArray.upload(paramValues, true);
+    }
+private:
+    ComputeContext& cc;
+    vector<string>& paramNames;
+    vector<double>& paramValues;
+    ComputeArray& paramValuesArray;
+    int forceGroup;
 };
 
 CommonCalcCustomCompoundBondPluginForceKernel::~CommonCalcCustomCompoundBondPluginForceKernel() {
@@ -103,11 +138,20 @@ void CommonCalcCustomCompoundBondPluginForceKernel::initialize(const System& sys
         variables[name] = "bondParams"+params->getParameterSuffix(i);
     }
     if (force.getNumGlobalParameters() > 0) {
-        string argName = cc.getBondedUtilities().addArgument(cc.getGlobalParamValues(), "real");
+        int elementSize = (cc.getUseDoublePrecision() ? sizeof(double) : sizeof(float));
+        globalParamValuesArray.initialize(cc, force.getNumGlobalParameters(), elementSize, "customCompoundBondPluginGlobalParams");
+        globalParamNames.resize(force.getNumGlobalParameters());
+        globalParamValues.resize(force.getNumGlobalParameters());
+        for (int i = 0; i < force.getNumGlobalParameters(); i++) {
+            globalParamNames[i] = force.getGlobalParameterName(i);
+            globalParamValues[i] = force.getGlobalParameterDefaultValue(i);
+        }
+        globalParamValuesArray.upload(globalParamValues, true);
+        cc.addPreComputation(new GlobalParamPreComputation(cc, globalParamNames, globalParamValues, globalParamValuesArray, force.getForceGroup()));
+        string argName = cc.getBondedUtilities().addArgument(globalParamValuesArray, "real");
         for (int i = 0; i < force.getNumGlobalParameters(); i++) {
             const string& name = force.getGlobalParameterName(i);
-            int index = cc.registerGlobalParam(name);
-            string value = argName+"["+cc.intToString(index)+"]";
+            string value = argName+"["+cc.intToString(i)+"]";
             variables[name] = value;
         }
     }
