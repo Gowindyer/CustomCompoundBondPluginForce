@@ -46,7 +46,8 @@ using std::string;
 using std::stringstream;
 using std::vector;
 
-CustomCompoundBondPluginForce::CustomCompoundBondPluginForce(int numParticles, const string& energy) : particlesPerBond(numParticles), energyExpression(energy), usePeriodic(false) {
+CustomCompoundBondPluginForce::CustomCompoundBondPluginForce(int numParticles, const string& energy) :
+        particlesPerBond(numParticles), energyExpression(energy), usePeriodic(false), useCutoff(false), cutoffDistance(1.0), cutoffParticle1(0), cutoffParticle2(numParticles > 1 ? 1 : 0) {
 }
 
 
@@ -187,6 +188,40 @@ ForceImpl* CustomCompoundBondPluginForce::createImpl() const {
 
 void CustomCompoundBondPluginForce::updateParametersInContext(Context& context) {
     dynamic_cast<CustomCompoundBondPluginForceImpl&>(getImplInContext(context)).updateParametersInContext(getContextImpl(context));
+}
+
+void CustomCompoundBondPluginForce::setUsesCutoff(bool cutoff) {
+    if (cutoff && particlesPerBond < 2)
+        throw OpenMMException("CustomCompoundBondPluginForce: a cutoff requires at least two particles per bond.");
+    useCutoff = cutoff;
+}
+
+bool CustomCompoundBondPluginForce::usesCutoff() const {
+    return useCutoff;
+}
+
+void CustomCompoundBondPluginForce::setCutoffDistance(double distance) {
+    if (distance < 0.0)
+        throw OpenMMException("CustomCompoundBondPluginForce: cutoff distance cannot be negative.");
+    cutoffDistance = distance;
+}
+
+double CustomCompoundBondPluginForce::getCutoffDistance() const {
+    return cutoffDistance;
+}
+
+void CustomCompoundBondPluginForce::setCutoffReferenceParticles(int particle1, int particle2) {
+    if (particle1 < 1 || particle1 > particlesPerBond || particle2 < 1 || particle2 > particlesPerBond)
+        throw OpenMMException("CustomCompoundBondPluginForce: cutoff reference particles must be between 1 and the number of particles per bond.");
+    if (particle1 == particle2)
+        throw OpenMMException("CustomCompoundBondPluginForce: cutoff reference particles must be different.");
+    cutoffParticle1 = particle1-1;
+    cutoffParticle2 = particle2-1;
+}
+
+void CustomCompoundBondPluginForce::getCutoffReferenceParticles(int& particle1, int& particle2) const {
+    particle1 = cutoffParticle1+1;
+    particle2 = cutoffParticle2+1;
 }
 
 void CustomCompoundBondPluginForce::setUsesPeriodicBoundaryConditions(bool periodic) {

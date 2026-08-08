@@ -8,6 +8,7 @@
 #include "openmm/internal/ContextImpl.h"
 #include "openmm/internal/CustomCompoundBondPluginForceImpl.h"
 #include "openmm/reference/ReferenceCustomCompoundBondIxn.h"
+#include "openmm/reference/ReferenceForce.h"
 #include "openmm/reference/ReferencePlatform.h"
 #include "openmm/reference/ReferencePointFunctions.h"
 #include "openmm/reference/ReferenceTabulatedFunction.h"
@@ -47,8 +48,14 @@ CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::~CustomCompo
 
 void CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::initialize(const System& system, const CustomCompoundBondPluginForce& force) {
     usePeriodic = force.usesPeriodicBoundaryConditions();
+    useCutoff = force.usesCutoff();
+    cutoffDistance2 = force.getCutoffDistance()*force.getCutoffDistance();
+    force.getCutoffReferenceParticles(cutoffParticle1, cutoffParticle2);
+    cutoffParticle1--;
+    cutoffParticle2--;
 
     numBonds = force.getNumBonds();
+    particlesPerBond = force.getNumParticlesPerBond();
     bondParticles.resize(numBonds);
     bondParamArray.resize(numBonds);
     for (int i = 0; i < numBonds; ++i)
@@ -61,6 +68,11 @@ void CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::initial
 }
 
 void CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::createInteraction(const CustomCompoundBondPluginForce& force) {
+    bondParameterNames.clear();
+    globalParameterNames.clear();
+    energyParamDerivNames.clear();
+    energyParamDerivExpressions.clear();
+
     map<string, Lepton::CustomFunction*> functions;
     for (int i = 0; i < force.getNumTabulatedFunctions(); i++)
         functions[force.getTabulatedFunctionName(i)] = createReferenceTabulatedFunction(force.getTabulatedFunction(i));
@@ -69,19 +81,17 @@ void CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::createI
     functions["pointangle"] = new ReferencePointAngleFunction(usePeriodic, &boxVectors);
     functions["pointdihedral"] = new ReferencePointDihedralFunction(usePeriodic, &boxVectors);
 
-    Lepton::ParsedExpression energyExpression = CustomCompoundBondPluginForceImpl::prepareExpression(force, functions);
-    vector<string> bondParameterNames;
+    energyExpression = CustomCompoundBondPluginForceImpl::prepareExpression(force, functions);
     for (int i = 0; i < force.getNumPerBondParameters(); i++)
         bondParameterNames.push_back(force.getPerBondParameterName(i));
     for (int i = 0; i < force.getNumGlobalParameters(); i++)
         globalParameterNames.push_back(force.getGlobalParameterName(i));
-    vector<Lepton::CompiledExpression> energyParamDerivExpressions;
     for (int i = 0; i < force.getNumEnergyParameterDerivatives(); i++) {
         string param = force.getEnergyParameterDerivativeName(i);
         energyParamDerivNames.push_back(param);
         energyParamDerivExpressions.push_back(energyExpression.differentiate(param).createCompiledExpression());
     }
-    ixn = new ReferenceCustomCompoundBondIxn(force.getNumParticlesPerBond(), bondParticles, energyExpression, bondParameterNames, energyParamDerivExpressions);
+    ixn = new ReferenceCustomCompoundBondIxn(particlesPerBond, bondParticles, energyExpression, bondParameterNames, energyParamDerivExpressions);
 
     for (auto& function : functions)
         delete function.second;
@@ -99,11 +109,39 @@ double CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::execu
         ixn->setPeriodic(boxVectors);
     }
     vector<double> energyParamDerivValues(energyParamDerivNames.size()+1, 0.0);
-    ixn->calculatePairIxn(posData, bondParamArray, globalParameters, forceData, includeEnergy ? &energy : NULL, &energyParamDerivValues[0]);
+    if (useCutoff) {
+        vector<vector<int> > activeBondParticles;
+        vector<vector<double> > activeBondParamArray;
+        for (int i = 0; i < numBonds; i++) {
+            if (isBondInsideCutoff(posData, bondParticles[i])) {
+                activeBondParticles.push_back(bondParticles[i]);
+                activeBondParamArray.push_back(bondParamArray[i]);
+            }
+        }
+        if (activeBondParticles.size() > 0) {
+            ReferenceCustomCompoundBondIxn activeIxn(particlesPerBond, activeBondParticles, energyExpression, bondParameterNames, energyParamDerivExpressions);
+            if (usePeriodic)
+                activeIxn.setPeriodic(boxVectors);
+            activeIxn.calculatePairIxn(posData, activeBondParamArray, globalParameters, forceData, includeEnergy ? &energy : NULL, &energyParamDerivValues[0]);
+        }
+    }
+    else
+        ixn->calculatePairIxn(posData, bondParamArray, globalParameters, forceData, includeEnergy ? &energy : NULL, &energyParamDerivValues[0]);
     map<string, double>& energyParamDerivs = extractEnergyParameterDerivatives(context);
     for (int i = 0; i < energyParamDerivNames.size(); i++)
         energyParamDerivs[energyParamDerivNames[i]] += energyParamDerivValues[i];
     return energy;
+}
+
+bool CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::isBondInsideCutoff(const vector<Vec3>& posData, const vector<int>& particles) const {
+    double deltaR[ReferenceForce::LastDeltaRIndex];
+    int particle1 = particles[cutoffParticle1];
+    int particle2 = particles[cutoffParticle2];
+    if (usePeriodic)
+        ReferenceForce::getDeltaRPeriodic(posData[particle1], posData[particle2], boxVectors, deltaR);
+    else
+        ReferenceForce::getDeltaR(posData[particle1], posData[particle2], deltaR);
+    return (deltaR[ReferenceForce::R2Index] <= cutoffDistance2);
 }
 
 void CustomCompoundBondReferenceCalcCustomCompoundBondPluginForceKernel::copyParametersToContext(ContextImpl& context, const CustomCompoundBondPluginForce& force) {

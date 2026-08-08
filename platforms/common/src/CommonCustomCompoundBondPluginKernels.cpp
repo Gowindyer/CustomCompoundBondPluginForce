@@ -185,7 +185,20 @@ void CommonCalcCustomCompoundBondPluginForceKernel::initialize(const System& sys
         if (!isZeroExpression(forceExpressionZ))
             forceExpressions[forceName+".z -= "] = forceExpressionZ;
     }
-    compute << cc.getExpressionUtilities().createExpressions(forceExpressions, variables, functionList, functionDefinitions, "temp", "real", force.usesPeriodicBoundaryConditions());
+    string expressionSource = cc.getExpressionUtilities().createExpressions(forceExpressions, variables, functionList, functionDefinitions, "temp", "real", force.usesPeriodicBoundaryConditions());
+    if (force.usesCutoff()) {
+        int cutoffParticle1, cutoffParticle2;
+        force.getCutoffReferenceParticles(cutoffParticle1, cutoffParticle2);
+        compute << "real3 cutoffDelta = make_real3(pos" << cutoffParticle2 << ".x-pos" << cutoffParticle1 << ".x, pos" << cutoffParticle2 << ".y-pos" << cutoffParticle1 << ".y, pos" << cutoffParticle2 << ".z-pos" << cutoffParticle1 << ".z);\n";
+        if (force.usesPeriodicBoundaryConditions())
+            compute << "APPLY_PERIODIC_TO_DELTA(cutoffDelta)\n";
+        compute << "real cutoffR2 = cutoffDelta.x*cutoffDelta.x + cutoffDelta.y*cutoffDelta.y + cutoffDelta.z*cutoffDelta.z;\n";
+        compute << "if (cutoffR2 <= " << cc.doubleToString(force.getCutoffDistance()*force.getCutoffDistance()) << ") {\n";
+        compute << expressionSource;
+        compute << "}\n";
+    }
+    else
+        compute << expressionSource;
     cc.getBondedUtilities().addInteraction(atoms, compute.str(), force.getForceGroup());
     map<string, string> replacements;
     replacements["M_PI"] = cc.doubleToString(M_PI);

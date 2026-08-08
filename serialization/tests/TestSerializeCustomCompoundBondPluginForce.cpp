@@ -68,6 +68,9 @@ void testSerialization() {
         values[i] = sin((double) i);
     force.addTabulatedFunction("f", new Continuous1DFunction(values, 0.5, 1.5));
     force.setUsesPeriodicBoundaryConditions(true);
+    force.setUsesCutoff(true);
+    force.setCutoffDistance(1.25);
+    force.setCutoffReferenceParticles(2, 3);
 
     // Serialize and then deserialize it.
 
@@ -94,6 +97,13 @@ void testSerialization() {
     for (int i = 0; i < force.getNumEnergyParameterDerivatives(); i++)
         ASSERT_EQUAL(force.getEnergyParameterDerivativeName(i), force2.getEnergyParameterDerivativeName(i));
     ASSERT_EQUAL(force.usesPeriodicBoundaryConditions(), force2.usesPeriodicBoundaryConditions());
+    ASSERT_EQUAL(force.usesCutoff(), force2.usesCutoff());
+    ASSERT_EQUAL(force.getCutoffDistance(), force2.getCutoffDistance());
+    int cutoffParticle1, cutoffParticle2, cutoffParticle1Copy, cutoffParticle2Copy;
+    force.getCutoffReferenceParticles(cutoffParticle1, cutoffParticle2);
+    force2.getCutoffReferenceParticles(cutoffParticle1Copy, cutoffParticle2Copy);
+    ASSERT_EQUAL(cutoffParticle1, cutoffParticle1Copy);
+    ASSERT_EQUAL(cutoffParticle2, cutoffParticle2Copy);
     ASSERT_EQUAL(force.getNumBonds(), force2.getNumBonds());
     for (int i = 0; i < force.getNumBonds(); i++) {
         vector<int> particles1, particles2;

@@ -343,6 +343,42 @@ public:
      */
     void updateParametersInContext(Context& context);
     /**
+     * Set whether this force should skip a bond when the selected pair of particles is beyond
+     * the cutoff distance.
+     *
+     * When this option is enabled, the cutoff is evaluated between the particles selected by
+     * setCutoffReferenceParticles().  The particle labels are local to each compound bond and use
+     * the same 1-based numbering as the energy expression: p1, p2, p3, etc.  The default reference
+     * pair is p1,p2.
+     */
+    void setUsesCutoff(bool cutoff);
+    /**
+     * Get whether this force uses the selected-pair cutoff.
+     */
+    bool usesCutoff() const;
+    /**
+     * Set the cutoff distance.
+     */
+    void setCutoffDistance(double distance);
+    /**
+     * Get the cutoff distance.
+     */
+    double getCutoffDistance() const;
+    /**
+     * Set which local particles are used to decide whether a bond is inside the cutoff.
+     *
+     * @param particle1  the first local particle label, from 1 to getNumParticlesPerBond()
+     * @param particle2  the second local particle label, from 1 to getNumParticlesPerBond()
+     */
+    void setCutoffReferenceParticles(int particle1, int particle2);
+    /**
+     * Get the local particles used to decide whether a bond is inside the cutoff.
+     *
+     * @param[out] particle1  the first local particle label
+     * @param[out] particle2  the second local particle label
+     */
+    void getCutoffReferenceParticles(int& particle1, int& particle2) const;
+    /**
      * Set whether this force should apply periodic boundary conditions when calculating displacements.
      * Usually this is not appropriate for bonded forces, but there are situations when it can be useful.
      */
@@ -369,6 +405,9 @@ private:
     std::vector<FunctionInfo> functions;
     std::vector<int> energyParameterDerivatives;
     bool usePeriodic;
+    bool useCutoff;
+    double cutoffDistance;
+    int cutoffParticle1, cutoffParticle2;
 };
 
 /**

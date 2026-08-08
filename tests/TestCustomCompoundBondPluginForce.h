@@ -436,6 +436,81 @@ void testPeriodic(bool byParticles) {
     }
 }
 
+void testCutoff() {
+    System system;
+    for (int i = 0; i < 6; i++)
+        system.addParticle(1.0);
+    CustomCompoundBondPluginForce* custom = new CustomCompoundBondPluginForce(6, "scale*(distance(p2,p5)-r0)^2+distance(p1,p6)");
+    custom->addPerBondParameter("r0");
+    custom->addGlobalParameter("scale", 2.0);
+    vector<int> particles(6);
+    for (int i = 0; i < 6; i++)
+        particles[i] = i;
+    vector<double> parameters(1, 0.2);
+    custom->addBond(particles, parameters);
+    custom->setUsesCutoff(true);
+    custom->setCutoffDistance(1.0);
+    custom->setCutoffReferenceParticles(2, 5);
+    int cutoffParticle1, cutoffParticle2;
+    custom->getCutoffReferenceParticles(cutoffParticle1, cutoffParticle2);
+    ASSERT_EQUAL(2, cutoffParticle1);
+    ASSERT_EQUAL(5, cutoffParticle2);
+    system.addForce(custom);
+
+    vector<Vec3> positions(6);
+    positions[0] = Vec3(0, 1, 0);
+    positions[1] = Vec3(0, 0, 0);
+    positions[2] = Vec3(0, 0, 1);
+    positions[3] = Vec3(0, 0, 2);
+    positions[4] = Vec3(2, 0, 0);
+    positions[5] = Vec3(0, 2, 0);
+    VerletIntegrator integrator(0.01);
+    Context context(system, integrator, platform);
+    context.setPositions(positions);
+    State state = context.getState(State::Forces | State::Energy);
+    ASSERT_EQUAL_TOL(0.0, state.getPotentialEnergy(), TOL);
+    for (int i = 0; i < 6; i++)
+        ASSERT_EQUAL_VEC(Vec3(0, 0, 0), state.getForces()[i], TOL);
+
+    positions[4] = Vec3(0.5, 0, 0);
+    context.setPositions(positions);
+    state = context.getState(State::Forces | State::Energy);
+    ASSERT_EQUAL_TOL(1.18, state.getPotentialEnergy(), TOL);
+}
+
+void testPeriodicCutoff() {
+    System system;
+    for (int i = 0; i < 6; i++)
+        system.addParticle(1.0);
+    system.setDefaultPeriodicBoxVectors(Vec3(3, 0, 0), Vec3(0, 3, 0), Vec3(0, 0, 3));
+    CustomCompoundBondPluginForce* custom = new CustomCompoundBondPluginForce(6, "scale*(distance(p2,p5)-r0)^2+distance(p1,p6)");
+    custom->addPerBondParameter("r0");
+    custom->addGlobalParameter("scale", 2.0);
+    vector<int> particles(6);
+    for (int i = 0; i < 6; i++)
+        particles[i] = i;
+    vector<double> parameters(1, 0.2);
+    custom->addBond(particles, parameters);
+    custom->setUsesPeriodicBoundaryConditions(true);
+    custom->setUsesCutoff(true);
+    custom->setCutoffDistance(0.5);
+    custom->setCutoffReferenceParticles(2, 5);
+    system.addForce(custom);
+
+    vector<Vec3> positions(6);
+    positions[0] = Vec3(0, 1, 0);
+    positions[1] = Vec3(0, 2.8, 0);
+    positions[2] = Vec3(0, 0, 1);
+    positions[3] = Vec3(0, 0, 2);
+    positions[4] = Vec3(0, 0.1, 0);
+    positions[5] = Vec3(0, 2, 0);
+    VerletIntegrator integrator(0.01);
+    Context context(system, integrator, platform);
+    context.setPositions(positions);
+    State state = context.getState(State::Energy);
+    ASSERT_EQUAL_TOL(1.02, state.getPotentialEnergy(), TOL);
+}
+
 void testEnergyParameterDerivatives() {
     System system;
     system.addParticle(1.0);
@@ -525,6 +600,8 @@ int main(int argc, char* argv[]) {
         testIllegalVariable();
         testPeriodic(true);
         testPeriodic(false);
+        testCutoff();
+        testPeriodicCutoff();
         testEnergyParameterDerivatives();
         runPlatformTests();
     }
@@ -535,5 +612,4 @@ int main(int argc, char* argv[]) {
     cout << "Done" << endl;
     return 0;
 }
-
 

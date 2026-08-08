@@ -192,6 +192,74 @@ def test_periodic_distance(platform_name, precision):
 
 
 @pytest.mark.parametrize("platform_name, precision", cases, ids=ids)
+def test_cutoff_reference_pair(platform_name, precision):
+    system = mm.System()
+    for _ in range(6):
+        system.addParticle(1.0)
+
+    force = plugin.CustomCompoundBondPluginForce(6, "scale*(distance(p2,p5)-r0)^2 + distance(p1,p6)")
+    force.addPerBondParameter("r0")
+    force.addGlobalParameter("scale", 2.0)
+    force.addBond(_int_vector([0, 1, 2, 3, 4, 5]), _double_vector([0.2]))
+    force.setUsesCutoff(True)
+    force.setCutoffDistance(1.0)
+    force.setCutoffReferenceParticles(2, 5)
+    system.addForce(force)
+
+    assert force.usesCutoff()
+    assert force.getCutoffDistance() == 1.0
+    assert list(force.getCutoffReferenceParticles()) == [2, 5]
+
+    context = _create_context(system, platform_name, precision)
+    positions = [
+        mm.Vec3(0, 1, 0),
+        mm.Vec3(0, 0, 0),
+        mm.Vec3(0, 0, 1),
+        mm.Vec3(0, 0, 2),
+        mm.Vec3(2, 0, 0),
+        mm.Vec3(0, 2, 0),
+    ]
+    context.setPositions(positions)
+    state = context.getState(getForces=True, getEnergy=True)
+    _assert_equal_tol(0.0, state.getPotentialEnergy())
+    for force_vector in state.getForces(asNumpy=False):
+        _assert_equal_vec(mm.Vec3(0, 0, 0), force_vector)
+
+    positions[4] = mm.Vec3(0.5, 0, 0)
+    context.setPositions(positions)
+    _assert_equal_tol(1.18, context.getState(getEnergy=True).getPotentialEnergy())
+
+
+@pytest.mark.parametrize("platform_name, precision", cases, ids=ids)
+def test_periodic_cutoff_reference_pair(platform_name, precision):
+    system = mm.System()
+    for _ in range(6):
+        system.addParticle(1.0)
+    system.setDefaultPeriodicBoxVectors(mm.Vec3(3, 0, 0), mm.Vec3(0, 3, 0), mm.Vec3(0, 0, 3))
+
+    force = plugin.CustomCompoundBondPluginForce(6, "scale*(distance(p2,p5)-r0)^2 + distance(p1,p6)")
+    force.addPerBondParameter("r0")
+    force.addGlobalParameter("scale", 2.0)
+    force.addBond(_int_vector([0, 1, 2, 3, 4, 5]), _double_vector([0.2]))
+    force.setUsesPeriodicBoundaryConditions(True)
+    force.setUsesCutoff(True)
+    force.setCutoffDistance(0.5)
+    force.setCutoffReferenceParticles(2, 5)
+    system.addForce(force)
+
+    context = _create_context(system, platform_name, precision)
+    context.setPositions([
+        mm.Vec3(0, 1, 0),
+        mm.Vec3(0, 2.8, 0),
+        mm.Vec3(0, 0, 1),
+        mm.Vec3(0, 0, 2),
+        mm.Vec3(0, 0.1, 0),
+        mm.Vec3(0, 2, 0),
+    ])
+    _assert_equal_tol(1.02, context.getState(getEnergy=True).getPotentialEnergy())
+
+
+@pytest.mark.parametrize("platform_name, precision", cases, ids=ids)
 def test_energy_parameter_derivatives(platform_name, precision):
     system = mm.System()
     for _ in range(4):

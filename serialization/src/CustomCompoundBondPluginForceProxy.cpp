@@ -40,11 +40,17 @@ CustomCompoundBondPluginForceProxy::CustomCompoundBondPluginForceProxy() : Seria
 }
 
 void CustomCompoundBondPluginForceProxy::serialize(const void* object, SerializationNode& node) const {
-    node.setIntProperty("version", 3);
+    node.setIntProperty("version", 4);
     const CustomCompoundBondPluginForce& force = *reinterpret_cast<const CustomCompoundBondPluginForce*>(object);
     node.setIntProperty("forceGroup", force.getForceGroup());
     node.setStringProperty("name", force.getName());
     node.setBoolProperty("usesPeriodic", force.usesPeriodicBoundaryConditions());
+    node.setBoolProperty("usesCutoff", force.usesCutoff());
+    node.setDoubleProperty("cutoffDistance", force.getCutoffDistance());
+    int cutoffParticle1, cutoffParticle2;
+    force.getCutoffReferenceParticles(cutoffParticle1, cutoffParticle2);
+    node.setIntProperty("cutoffParticle1", cutoffParticle1);
+    node.setIntProperty("cutoffParticle2", cutoffParticle2);
     node.setIntProperty("particles", force.getNumParticlesPerBond());
     node.setStringProperty("energy", force.getEnergyFunction());
     SerializationNode& perBondParams = node.createChildNode("PerBondParameters");
@@ -85,7 +91,7 @@ void CustomCompoundBondPluginForceProxy::serialize(const void* object, Serializa
 
 void* CustomCompoundBondPluginForceProxy::deserialize(const SerializationNode& node) const {
     int version = node.getIntProperty("version");
-    if (version < 1 || version > 3)
+    if (version < 1 || version > 4)
         throw OpenMMException("Unsupported version number");
     CustomCompoundBondPluginForce* force = NULL;
     try {
@@ -94,6 +100,12 @@ void* CustomCompoundBondPluginForceProxy::deserialize(const SerializationNode& n
         force->setName(node.getStringProperty("name", force->getName()));
         if (version > 1)
             force->setUsesPeriodicBoundaryConditions(node.getBoolProperty("usesPeriodic"));
+        if (version > 3) {
+            force->setCutoffDistance(node.getDoubleProperty("cutoffDistance"));
+            if (force->getNumParticlesPerBond() > 1)
+                force->setCutoffReferenceParticles(node.getIntProperty("cutoffParticle1"), node.getIntProperty("cutoffParticle2"));
+            force->setUsesCutoff(node.getBoolProperty("usesCutoff"));
+        }
         const SerializationNode& perBondParams = node.getChildNode("PerBondParameters");
         for (auto& parameter : perBondParams.getChildren())
             force->addPerBondParameter(parameter.getStringProperty("name"));

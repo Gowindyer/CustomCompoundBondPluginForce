@@ -66,6 +66,18 @@ public:
     void setBondParameters(int index, const std::vector<int>& particles, const std::vector<double>& parameters=std::vector<double>());
     int addFunction(const std::string& name, const std::vector<double>& values, double min, double max);
     void updateParametersInContext(Context& context);
+    void setUsesCutoff(bool cutoff);
+    bool usesCutoff() const;
+    void setCutoffDistance(double distance);
+    double getCutoffDistance() const;
+    void setCutoffReferenceParticles(int particle1, int particle2);
+
+    %apply int & OUTPUT { int & particle1 };
+    %apply int & OUTPUT { int & particle2 };
+    void getCutoffReferenceParticles(int& particle1, int& particle2) const;
+    %clear int & particle1;
+    %clear int & particle2;
+
     void setUsesPeriodicBoundaryConditions(bool periodic);
     bool usesPeriodicBoundaryConditions() const;
 
